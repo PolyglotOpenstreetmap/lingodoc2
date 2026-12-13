@@ -10,6 +10,7 @@ import '../../project/services/project_state.dart';
 import '../../project/services/config_provider.dart';
 import '../../project/models/project_config.dart';
 import '../../typst/models/compilation_result.dart';
+import '../../../shared/providers/app_commands.dart';
 
 /// Provider for project configuration based on current project path
 final projectConfigProvider = FutureProvider<ProjectConfig?>((ref) async {
@@ -197,6 +198,20 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
           );
         }
       });
+    });
+
+    // "Compile Preview" from the View menu / F5.
+    ref.listen<AppCommandRequest?>(appCommandProvider, (_, next) {
+      if (next?.command != AppCommand.compile || _isCompiling) return;
+      if (_selectedLanguage == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Nothing to compile — open a LingoDoc project.'),
+          ),
+        );
+        return;
+      }
+      _compileForLanguage(_selectedLanguage);
     });
 
     return projectConfigAsync.when(
