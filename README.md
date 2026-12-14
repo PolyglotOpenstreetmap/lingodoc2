@@ -22,7 +22,7 @@ A cross-platform desktop application for authoring multilingual technical docume
 ```bash
 # Clone repository
 git clone <repo-url>
-cd lingodoc_flutter
+cd lingodoc
 
 # Install dependencies
 flutter pub get
@@ -58,6 +58,21 @@ See [CLAUDE.md](CLAUDE.md) for detailed documentation.
 ## Development
 
 See [CLAUDE.md](CLAUDE.md) for development setup, architecture, and contribution guidelines.
+
+## Releases
+
+Pushing a tag that matches the `version` in `pubspec.yaml` (for example
+`v0.1.0`) runs `.github/workflows/release.yml`, which builds Linux, Windows
+and macOS packages and attaches them to a draft GitHub release:
+
+- **Linux**: `lingodoc-<version>-linux-x64.tar.gz`. Unpack and run
+  `./lingodoc`, or `./install.sh` to add a menu entry for the current user.
+- **Windows**: `lingodoc-<version>-windows-x64.zip`. Unpack and run
+  `lingodoc.exe`.
+- **macOS**: `lingodoc-<version>-macos.zip`. The app is not signed or
+  notarized, so the first start needs right-click → Open.
+
+The application ID is `io.github.lingodoc.lingodoc`.
 
 ## License
 

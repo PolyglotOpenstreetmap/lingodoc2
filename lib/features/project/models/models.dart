@@ -2,7 +2,7 @@
 ///
 /// Import this file to access all model classes:
 /// ```dart
-/// import 'package:lingodoc_flutter/features/project/models/models.dart';
+/// import 'package:lingodoc/features/project/models/models.dart';
 /// ```
 library;
 
