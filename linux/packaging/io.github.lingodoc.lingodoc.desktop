@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=LingoDoc
+GenericName=Multilingual Documentation Editor
+Comment=Author multilingual technical documentation with Typst
+Exec=lingodoc
+Icon=io.github.lingodoc.lingodoc
+Terminal=false
+Categories=Office;WordProcessor;
+Keywords=typst;documentation;translation;
+StartupWMClass=io.github.lingodoc.lingodoc

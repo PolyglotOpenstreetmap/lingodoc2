@@ -1,0 +1,143 @@
+name: Release
+
+# Builds the desktop app for Linux, Windows and macOS.
+#
+# - Pushing a tag such as v0.1.0 builds all three and publishes them as a
+#   draft GitHub release for review.
+# - "Run workflow" and pull requests that touch the platform folders or this
+#   file build the same packages as downloadable workflow artifacts only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - linux/**
+      - macos/**
+      - windows/**
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with ci.yml and pubspec.lock.
+  FLUTTER_VERSION: 3.41.9
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            os: ubuntu-22.04
+            target: linux
+          - name: Windows x64
+            os: windows-latest
+            target: windows
+          - name: macOS
+            os: macos-latest
+            target: macos
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          version="$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec.yaml version $version"
+            exit 1
+          fi
+
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build
+        run: flutter build ${{ matrix.target }} --release
+
+      - name: Package (Linux)
+        if: matrix.target == 'linux'
+        run: |
+          name="lingodoc-${{ steps.version.outputs.version }}-linux-x64"
+          mkdir -p "dist/$name"
+          cp -r build/linux/x64/release/bundle/. "dist/$name/"
+          cp linux/packaging/io.github.lingodoc.lingodoc.desktop \
+             linux/packaging/io.github.lingodoc.lingodoc.png \
+             linux/packaging/install.sh "dist/$name/"
+          chmod +x "dist/$name/install.sh"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          rm -r "dist/$name"
+
+      - name: Package (Windows)
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $name = "lingodoc-${{ steps.version.outputs.version }}-windows-x64"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item -Recurse build/windows/x64/runner/Release "dist/$name"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+          Remove-Item -Recurse "dist/$name"
+
+      - name: Package (macOS)
+        if: matrix.target == 'macos'
+        run: |
+          name="lingodoc-${{ steps.version.outputs.version }}-macos"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/macos/Build/Products/Release/LingoDoc.app "dist/$name.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lingodoc-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "LingoDoc ${GITHUB_REF_NAME#v}" \
+            --generate-notes \
+            --draft
