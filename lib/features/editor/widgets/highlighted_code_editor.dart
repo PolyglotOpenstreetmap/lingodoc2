@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
+import '../../../shared/providers/status_providers.dart';
 import 'package:flutter_highlight/themes/vs.dart'; // Light theme
 import 'package:flutter_highlight/themes/vs2015.dart'; // Dark theme
 import 'package:path/path.dart' as p;
@@ -161,6 +162,9 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
     _focusNode = FocusNode();
     _scrollController = ScrollController();
     _controller.addListener(_onTextChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _publishCursor();
+    });
 
     // Listen for PDF→editor jump requests targeting this file.
     _sync.inverseTarget.addListener(_onInverseTarget);
@@ -287,10 +291,30 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
     });
   }
 
+  /// Publishes the caret position for the status bar.
+  void _publishCursor() {
+    final filePath = widget.filePath;
+    if (filePath == null) return;
+    // Before the editor is first focused there is no caret yet: show 1:1.
+    final selection = _controller.selection;
+    final valid = selection.isValid;
+    ref
+        .read(editorCursorProvider.notifier)
+        .update(
+          EditorCursorInfo.fromText(
+            filePath: filePath,
+            text: _controller.text,
+            caretOffset: valid ? selection.extentOffset : 0,
+            selectedChars: valid ? selection.end - selection.start : 0,
+          ),
+        );
+  }
+
   void _onTextChanged() {
     // Defer all state changes to avoid calling them during build
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        _publishCursor();
         final text = _controller.text;
         if (text != _lastText) {
           _lastText = text;
@@ -514,7 +538,6 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
               ),
             ),
           ),
-          _buildStatusBar(theme),
         ],
       ),
     );
@@ -799,7 +822,7 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
       fontFamily: 'monospace',
       fontSize: _codeFontSize,
       height: _lineHeight / _codeFontSize,
-      color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+      color: theme.colorScheme.onSurfaceVariant,
     );
     return Scrollbar(
       controller: _scrollController,
@@ -837,38 +860,6 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
               ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildStatusBar(ThemeData theme) {
-    final text = _controller.text;
-    final lineCount = text.split('\n').length;
-    final charCount = text.length;
-
-    return Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Row(
-        children: [
-          Text('Lines: $lineCount', style: theme.textTheme.bodySmall),
-          const SizedBox(width: 16),
-          Text('Characters: $charCount', style: theme.textTheme.bodySmall),
-          const SizedBox(width: 16),
-          if (widget.filePath != null)
-            Expanded(
-              child: Text(
-                widget.filePath!,
-                style: theme.textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-              ),
-            ),
-        ],
       ),
     );
   }
