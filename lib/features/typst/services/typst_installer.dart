@@ -31,16 +31,17 @@ class TypstInstaller {
 
   TypstInstaller(this._pathResolver, {this.allowUnverifiedInstall = false});
 
-  static const String _typstVersion = '0.12.0';
+  /// Typst release the installer downloads.
+  static const String typstVersion = '0.15.1';
   static const String _githubReleaseBase =
       'https://github.com/typst/typst/releases/download';
 
-  /// SHA256 checksums of the Typst [_typstVersion] release archives, keyed by
+  /// SHA256 checksums of the Typst [typstVersion] release archives, keyed by
   /// the platform triple in the archive name.
   ///
   /// Computed from the archives published at
-  /// `$_githubReleaseBase/v$_typstVersion/`. They must be replaced together
-  /// with [_typstVersion]; recompute each one with:
+  /// `$_githubReleaseBase/v$typstVersion/`. They must be replaced together
+  /// with [typstVersion]; recompute each one with:
   /// ```bash
   /// curl -sL <release-url> | sha256sum
   /// ```
@@ -48,17 +49,17 @@ class TypstInstaller {
   static const Map<String, String> checksums = {
     // Linux
     'x86_64-unknown-linux-musl':
-        '605130a770ebd59a4a579673079cb913a13e75985231657a71d6239a57539ec3',
+        'a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c',
     'aarch64-unknown-linux-musl':
-        'e81ae98e6b12db5a36c2276e5a9890da48f7a339b92476dd22daf90de3699e11',
+        '5aa8d74a3d906e60ea12a66ac2f37f8eef1b14cbad7182a745e393a10c23dcee',
     // macOS
     'x86_64-apple-darwin':
-        'cba1b1e43b992603da9cc7777ac1c8af2c413f381453169a22c57d9a9aa02efb',
+        '7f9fdd9584866245de9a79e0add8f9236fae6f40a8a45e2c4771ccc14db4e0fa',
     'aarch64-apple-darwin':
-        '0e7e7b370b240dab104654bad1ceffdbbcb17b1c98ee8b7778360ddad479fb5d',
+        '48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a',
     // Windows
     'x86_64-pc-windows-msvc':
-        '07dceb7666b8418d5f7a0b7ebacdf0ca4a4372c0588926374e60976d55b415ff',
+        '19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736',
   };
 
   /// Placeholder value indicating checksum needs to be verified
@@ -96,8 +97,7 @@ class TypstInstaller {
         onTimeout: () => ProcessResult(0, 1, '', 'timeout'),
       );
       if (result.exitCode == 0) {
-        // Output format: "typst 0.11.1"
-        // Output looks like "typst 0.12.0 (737895d7)".
+        // Output looks like "typst 0.15.1 (9dfd3a08)".
         final parts = result.stdout.toString().trim().split(' ');
         final version = parts.length > 1 ? parts[1] : parts.last;
         return version;
@@ -166,7 +166,7 @@ class TypstInstaller {
       onMessage('Detecting platform...');
       final platform = _detectPlatform();
 
-      onMessage('Downloading Typst $_typstVersion for $platform...');
+      onMessage('Downloading Typst $typstVersion for $platform...');
       final downloadUrl = _getDownloadUrl(platform);
       final archiveBytes = await _downloadWithProgress(downloadUrl, onProgress);
 
@@ -250,9 +250,9 @@ class TypstInstaller {
   }
 
   String _getDownloadUrl(String platform) {
-    // Example: https://github.com/typst/typst/releases/download/v0.11.1/typst-x86_64-unknown-linux-musl.tar.xz
+    // Example: .../download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
     final ext = Platform.isWindows ? 'zip' : 'tar.xz';
-    return '$_githubReleaseBase/v$_typstVersion/typst-$platform.$ext';
+    return '$_githubReleaseBase/v$typstVersion/typst-$platform.$ext';
   }
 
   Future<List<int>> _downloadWithProgress(
