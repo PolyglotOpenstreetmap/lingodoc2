@@ -11,6 +11,7 @@ import '../../project/services/config_provider.dart';
 import '../../project/models/project_config.dart';
 import '../../typst/models/compilation_result.dart';
 import '../../../shared/providers/app_commands.dart';
+import '../../../shared/utils/platform_shortcuts.dart';
 
 /// Provider for project configuration based on current project path
 final projectConfigProvider = FutureProvider<ProjectConfig?>((ref) async {
@@ -415,8 +416,8 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
                       onPressed: () =>
                           ref.read(syncControllerProvider).toggleContinuous(),
                       tooltip: enabled
-                          ? 'PDF follows editor caret (Ctrl+Alt+J) — on'
-                          : 'PDF follows editor caret (Ctrl+Alt+J) — off',
+                          ? 'PDF follows editor caret (${PlatformShortcuts.label('Ctrl+Alt+J')}) — on'
+                          : 'PDF follows editor caret (${PlatformShortcuts.label('Ctrl+Alt+J')}) — off',
                     );
                   },
                 ),
