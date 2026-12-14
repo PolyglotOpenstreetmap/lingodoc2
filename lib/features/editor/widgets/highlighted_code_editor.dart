@@ -65,7 +65,22 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
   late CodeController _controller;
   late FocusNode _focusNode;
   late AutocompleteService _autocompleteService;
-  bool _isDirty = false;
+
+  /// Text as of the last change notification. The controller also notifies for
+  /// caret and selection moves; comparing against this tells real edits apart
+  /// so merely opening or clicking in a file does not mark it modified.
+  late String _lastText;
+
+  /// Whether this file's tab has unsaved changes. The tab is the single source
+  /// of truth, so the state survives switching tabs (which recreates this
+  /// widget).
+  bool get _isDirty {
+    for (final tab in ref.read(editorProvider).tabs) {
+      if (tab.filePath == widget.filePath) return tab.isDirty;
+    }
+    return false;
+  }
+
   bool _showAutocomplete = false;
   List<Suggestion> _suggestions = [];
   Timer? _autoSaveTimer; // Auto-save timer
@@ -140,6 +155,7 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
       onFind: _handleFind,
     );
 
+    _lastText = _controller.text;
     _lineNumberDigits = _digitsForLineCount(_controller.code.lines.length);
 
     _focusNode = FocusNode();
@@ -170,7 +186,7 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
     // Update content if file path changed (new file opened)
     if (widget.filePath != oldWidget.filePath) {
       _controller.text = widget.initialContent;
-      _isDirty = false;
+      _lastText = _controller.text;
     }
   }
 
@@ -275,14 +291,15 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
     // Defer all state changes to avoid calling them during build
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        if (!_isDirty) {
-          setState(() => _isDirty = true);
+        final text = _controller.text;
+        if (text != _lastText) {
+          _lastText = text;
+          final digits = _digitsForLineCount(_controller.code.lines.length);
+          if (digits != _lineNumberDigits) {
+            setState(() => _lineNumberDigits = digits);
+          }
+          widget.onChanged?.call(text);
         }
-        final digits = _digitsForLineCount(_controller.code.lines.length);
-        if (digits != _lineNumberDigits) {
-          setState(() => _lineNumberDigits = digits);
-        }
-        widget.onChanged?.call(_controller.text);
 
         // Debounce autocomplete updates (skipped for large files — scanning the
         // whole document per keystroke would freeze the UI).
@@ -381,6 +398,13 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
     final theme = Theme.of(context);
     final isDarkMode = theme.brightness == Brightness.dark;
     final searchState = ref.watch(searchProvider);
+
+    // Rebuild the toolbar when this file's unsaved state changes.
+    ref.watch(
+      editorProvider.select(
+        (s) => s.tabs.any((t) => t.filePath == widget.filePath && t.isDirty),
+      ),
+    );
 
     // Listen for insertion requests from the screen picker
     ref.listen<String?>(editorProvider.select((s) => s.pendingInsertion), (
@@ -862,9 +886,6 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
 
     // Call the EditorService to save the file
     await ref.read(editorProvider.notifier).saveTab(tabIndex);
-
-    // Mark as not dirty after successful save
-    setState(() => _isDirty = false);
   }
 
   void _handleFind() {
