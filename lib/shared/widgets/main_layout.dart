@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart';
 import '../providers/app_commands.dart';
+import 'app_status_bar.dart';
 import '../utils/platform_shortcuts.dart';
 import '../../features/project/services/chapter_creation_service.dart';
 import '../../features/project/services/typst_migration_service.dart';
@@ -313,20 +314,18 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             autofocus: true,
             child: Scaffold(
               appBar: _buildMenuBar(context),
+              bottomNavigationBar: const AppStatusBar(),
               body: SplitView(
                 key: ValueKey(
                   'split-view-${hidePreview ? "2-panel" : "3-panel"}',
                 ),
                 viewMode: SplitViewMode.Horizontal,
-                indicator: const SplitIndicator(
-                  viewMode: SplitViewMode.Horizontal,
-                  color: Colors.grey,
-                ),
-                activeIndicator: const SplitIndicator(
-                  viewMode: SplitViewMode.Horizontal,
-                  color: Colors.blueAccent,
-                  isActive: true,
-                ),
+                gripSize: 5,
+                gripColor: Theme.of(context).colorScheme.outlineVariant,
+                gripColorActive: Theme.of(context).colorScheme.primary,
+                // The grip itself is the handle; no dotted indicator on top.
+                indicator: const SizedBox.shrink(),
+                activeIndicator: const SizedBox.shrink(),
                 controller: _splitController,
                 children: hidePreview
                     ? [
@@ -1024,9 +1023,9 @@ class _MenuItem extends StatelessWidget {
             if (shortcut != null)
               Text(
                 shortcut!,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
           ],
         ),
