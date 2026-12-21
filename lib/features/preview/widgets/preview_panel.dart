@@ -11,8 +11,11 @@ import '../../project/services/project_state.dart';
 import '../../project/services/config_provider.dart';
 import '../../project/models/project_config.dart';
 import '../../typst/models/compilation_result.dart';
+import '../../typst/services/typst_startup_check.dart';
+import '../../typst/widgets/typst_install_dialog.dart';
 import '../../../shared/providers/app_commands.dart';
 import '../../../shared/providers/status_providers.dart';
+import '../../../shared/utils/platform_shortcuts.dart';
 
 /// Provider for project configuration based on current project path
 final projectConfigProvider = FutureProvider<ProjectConfig?>((ref) async {
@@ -41,6 +44,7 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
   String? _selectedLanguage;
   String? _pdfPath;
   bool _isCompiling = false;
+  bool _typstMissing = false;
   bool _isGridMode = false; // Toggle between single and multi-language view
 
   // Track configuration state to prevent unnecessary reconfiguration
@@ -207,6 +211,17 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
     // "Compile Preview" from the View menu / F5.
     ref.listen<AppCommandRequest?>(appCommandProvider, (_, next) {
       if (next?.command != AppCommand.compile || _isCompiling) return;
+      final typst = ref.read(typstStatusProvider);
+      if (!typst.isInstalled) {
+        if (!typst.isChecking) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Typst is not installed — cannot compile.'),
+            ),
+          );
+        }
+        return;
+      }
       if (_selectedLanguage == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -217,6 +232,15 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
       }
       _compileForLanguage(_selectedLanguage);
     });
+
+    // Start or stop compiling when Typst becomes available or goes missing:
+    // resetting the flag makes _buildPanel reconfigure auto-refresh and, once
+    // Typst is there, compile straight away.
+    ref.listen<bool>(typstStatusProvider.select((s) => s.isInstalled), (_, _) {
+      setState(() => _autoRefreshInitialized = false);
+    });
+    final typstStatus = ref.watch(typstStatusProvider);
+    _typstMissing = !typstStatus.isInstalled && !typstStatus.isChecking;
 
     return projectConfigAsync.when(
       data: (config) => _buildPanel(context, theme, config),
@@ -280,7 +304,9 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
-        final shouldBeEnabled = config.projectSettings.autoCompile;
+        final shouldBeEnabled =
+            config.projectSettings.autoCompile &&
+            ref.read(typstStatusProvider).isInstalled;
         final autoRefreshService = ref.read(autoRefreshServiceProvider);
 
         if (shouldBeEnabled) {
@@ -300,7 +326,7 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
     }
 
     // Show grid mode if enabled and config available
-    if (_isGridMode) {
+    if (_isGridMode && !_typstMissing) {
       return LanguageGrid(config: config);
     }
 
@@ -447,8 +473,8 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
                               .read(syncControllerProvider)
                               .toggleContinuous(),
                           tooltip: enabled
-                              ? 'PDF follows editor caret (Ctrl+Alt+J) — on'
-                              : 'PDF follows editor caret (Ctrl+Alt+J) — off',
+                              ? 'PDF follows editor caret (${PlatformShortcuts.label('Ctrl+Alt+J')}) — on'
+                              : 'PDF follows editor caret (${PlatformShortcuts.label('Ctrl+Alt+J')}) — off',
                         );
                       },
                     ),
@@ -488,7 +514,7 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
                     // Compile button: icon only when space is tight.
                     if (compact)
                       IconButton.filled(
-                        onPressed: _isCompiling
+                        onPressed: _isCompiling || _typstMissing
                             ? null
                             : () => _compileForLanguage(_selectedLanguage),
                         icon: compileIcon,
@@ -496,7 +522,7 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
                       )
                     else
                       FilledButton.icon(
-                        onPressed: _isCompiling
+                        onPressed: _isCompiling || _typstMissing
                             ? null
                             : () => _compileForLanguage(_selectedLanguage),
                         icon: compileIcon,
@@ -508,24 +534,75 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
             ),
           ),
         // PDF viewer
-        Expanded(
-          child: PdfViewer(
-            pdfPath: _pdfPath,
-            languageCode: _selectedLanguage,
-            syncController: ref.read(syncControllerProvider),
-            onError: () {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Failed to load PDF'),
-                    backgroundColor: AppTheme.errorContainer,
-                  ),
-                );
-              }
-            },
+        if (_typstMissing)
+          Expanded(child: _buildTypstMissingState(context, theme))
+        else
+          Expanded(
+            child: PdfViewer(
+              pdfPath: _pdfPath,
+              languageCode: _selectedLanguage,
+              syncController: ref.read(syncControllerProvider),
+              onError: () {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Failed to load PDF'),
+                      backgroundColor: AppTheme.errorContainer,
+                    ),
+                  );
+                }
+              },
+            ),
           ),
-        ),
       ],
+    );
+  }
+
+  /// Shown in place of the PDF while Typst is not installed. Editing works
+  /// without it; only compiling and previewing need the compiler.
+  Widget _buildTypstMissingState(BuildContext context, ThemeData theme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.extension_off_outlined,
+              size: 64,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Typst is not installed',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'You can keep editing. The PDF preview needs the Typst '
+              'compiler.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => showTypstInstallDialog(context),
+              icon: const Icon(Icons.download, size: 18),
+              label: const Text('Install Typst'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () =>
+                  ref.read(typstStatusProvider.notifier).refreshStatus(),
+              child: const Text('Check Again'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -617,6 +694,8 @@ class _PreviewPanelState extends ConsumerState<PreviewPanel> {
 
   Future<void> _compileForLanguage(String? languageCode) async {
     if (languageCode == null) return;
+    // Without Typst there is nothing to run; the panel says so instead.
+    if (!ref.read(typstStatusProvider).isInstalled) return;
 
     final projectState = ref.read(projectTreeProvider);
     final projectPath = projectState.projectPath;

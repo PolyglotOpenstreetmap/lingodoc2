@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_code_editor/flutter_code_editor.dart';
 import '../../../shared/providers/status_providers.dart';
+import '../../../shared/utils/platform_shortcuts.dart';
 import 'package:flutter_highlight/themes/vs.dart'; // Light theme
 import 'package:flutter_highlight/themes/vs2015.dart'; // Dark theme
 import 'package:path/path.dart' as p;
@@ -30,7 +31,7 @@ class _EditorCodeController extends CodeController {
   KeyEventResult onKey(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event.logicalKey == LogicalKeyboardKey.keyF &&
-        (keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        PlatformShortcuts.isPrimaryPressed &&
         !keyboard.isShiftPressed &&
         !keyboard.isAltPressed) {
       if (event is KeyDownEvent) onFind();
@@ -474,29 +475,37 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
             child: Shortcuts(
               shortcuts: {
                 LogicalKeySet(
-                  LogicalKeyboardKey.control,
+                  PlatformShortcuts.primaryModifier,
                   LogicalKeyboardKey.keyS,
                 ): const _SaveIntent(),
                 LogicalKeySet(
-                  LogicalKeyboardKey.control,
+                  PlatformShortcuts.primaryModifier,
                   LogicalKeyboardKey.keyF,
                 ): const _FindIntent(),
                 LogicalKeySet(
-                  LogicalKeyboardKey.control,
+                  PlatformShortcuts.primaryModifier,
                   LogicalKeyboardKey.keyY,
                 ): const RedoTextIntent(
                   SelectionChangedCause.keyboard,
                 ),
+                // macOS convention for redo.
+                if (PlatformShortcuts.isMac)
+                  PlatformShortcuts.primary(
+                    LogicalKeyboardKey.keyZ,
+                    shift: true,
+                  ): const RedoTextIntent(
+                    SelectionChangedCause.keyboard,
+                  ),
                 const SingleActivator(LogicalKeyboardKey.f3):
                     const _FindNextIntent(),
                 const SingleActivator(LogicalKeyboardKey.f3, shift: true):
                     const _FindPreviousIntent(),
                 LogicalKeySet(
-                  LogicalKeyboardKey.control,
+                  PlatformShortcuts.primaryModifier,
                   LogicalKeyboardKey.keyJ,
                 ): const _SyncForwardIntent(),
                 LogicalKeySet(
-                  LogicalKeyboardKey.control,
+                  PlatformShortcuts.primaryModifier,
                   LogicalKeyboardKey.alt,
                   LogicalKeyboardKey.keyJ,
                 ): const _SyncToggleIntent(),
@@ -555,7 +564,7 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
         children: [
           IconButton(
             icon: const Icon(Icons.save, size: 18),
-            tooltip: 'Save (Ctrl+S)',
+            tooltip: 'Save (${PlatformShortcuts.label('Ctrl+S')})',
             onPressed: _isDirty ? _handleSave : null,
             padding: EdgeInsets.zero,
           ),
@@ -567,7 +576,7 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
               builder: (context, count, _) => IconButton(
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                 tooltip: count > 0
-                    ? 'Show in PDF (Ctrl+J)'
+                    ? 'Show in PDF (${PlatformShortcuts.label('Ctrl+J')})'
                     : 'Show in PDF — compile first',
                 onPressed: count > 0 ? () => _syncToPdf(announce: true) : null,
                 padding: EdgeInsets.zero,
@@ -579,8 +588,8 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
               builder: (context, on, _) => IconButton(
                 icon: Icon(on ? Icons.link : Icons.link_off, size: 18),
                 tooltip: on
-                    ? 'Following caret — click to stop (Ctrl+Alt+J)'
-                    : 'Continuously follow caret (Ctrl+Alt+J)',
+                    ? 'Following caret — click to stop (${PlatformShortcuts.label('Ctrl+Alt+J')})'
+                    : 'Continuously follow caret (${PlatformShortcuts.label('Ctrl+Alt+J')})',
                 color: on ? theme.colorScheme.primary : null,
                 onPressed: _sync.toggleContinuous,
                 padding: EdgeInsets.zero,
@@ -660,14 +669,14 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
         Offset.zero & overlay.size,
       ),
       items: [
-        const PopupMenuItem<String>(
+        PopupMenuItem<String>(
           value: 'forward',
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.picture_as_pdf_outlined, size: 18),
             title: Text('Show in PDF'),
-            subtitle: Text('Ctrl+J'),
+            subtitle: Text(PlatformShortcuts.label('Ctrl+J')),
           ),
         ),
         PopupMenuItem<String>(
@@ -679,7 +688,7 @@ class _HighlightedCodeEditorState extends ConsumerState<HighlightedCodeEditor> {
             title: Text(
               continuous ? 'Stop following caret' : 'Continuously follow caret',
             ),
-            subtitle: const Text('Ctrl+Alt+J'),
+            subtitle: Text(PlatformShortcuts.label('Ctrl+Alt+J')),
           ),
         ),
         if (_isChapterFile)

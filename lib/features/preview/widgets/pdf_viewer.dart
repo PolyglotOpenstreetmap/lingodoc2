@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
 import '../../../core/services/timer_service.dart';
+import '../../../shared/utils/platform_shortcuts.dart';
 import '../services/sync_controller.dart';
 
 /// Widget for displaying a single PDF document using pdfrx
@@ -448,7 +449,7 @@ class _PdfViewerState extends State<PdfViewer> {
                   builder: (context, count, _) => IconButton(
                     icon: const Icon(Icons.my_location),
                     tooltip: count > 0
-                        ? 'Jump to source (Ctrl+Shift+J)'
+                        ? 'Jump to source (${PlatformShortcuts.label('Ctrl+Shift+J')})'
                         : 'Jump to source — compile first',
                     onPressed: count > 0 ? _jumpToSource : null,
                   ),
@@ -633,16 +634,15 @@ class _PdfViewerState extends State<PdfViewer> {
     );
 
     final Map<ShortcutActivator, VoidCallback> shortcuts = {
-      const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
+      PlatformShortcuts.primary(LogicalKeyboardKey.arrowUp): () =>
           _navigatePage(-1),
-      const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
+      PlatformShortcuts.primary(LogicalKeyboardKey.arrowDown): () =>
           _navigatePage(1),
     };
 
     if (widget.syncController != null) {
-      shortcuts[const SingleActivator(
+      shortcuts[PlatformShortcuts.primary(
             LogicalKeyboardKey.keyJ,
-            control: true,
             shift: true,
           )] =
           _jumpToSource;
@@ -675,7 +675,7 @@ class _PdfViewerState extends State<PdfViewer> {
         globalPosition & const Size(40, 40),
         Offset.zero & overlay.size,
       ),
-      items: const [
+      items: [
         PopupMenuItem<String>(
           value: 'inverse',
           child: ListTile(
@@ -683,7 +683,7 @@ class _PdfViewerState extends State<PdfViewer> {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.my_location, size: 18),
             title: Text('Jump to source'),
-            subtitle: Text('Ctrl+Shift+J'),
+            subtitle: Text(PlatformShortcuts.label('Ctrl+Shift+J')),
           ),
         ),
       ],
