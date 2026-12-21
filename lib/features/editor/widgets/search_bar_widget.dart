@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/utils/platform_shortcuts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/search_provider.dart';
@@ -154,7 +155,9 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
             replaceVisible ? Icons.expand_more : Icons.chevron_right,
             size: 18,
           ),
-          tooltip: replaceVisible ? 'Hide replace' : 'Show replace (Ctrl+H)',
+          tooltip: replaceVisible
+              ? 'Hide replace'
+              : 'Show replace (${PlatformShortcuts.replaceLabel})',
           onPressed: () => ref.read(replaceVisibleProvider.notifier).toggle(),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
