@@ -1,7 +1,7 @@
 # PROJECT_INDEX.md — LingoDoc Flutter
 
 > **Token Savings**: ~94% reduction — read this (~3K tokens) instead of scanning all source files (~58K tokens).
-> **Updated**: 2026-12-14 | **Version**: 0.1.0+1 | **Source files**: 73 Dart (excl. codegen) · 20 test files
+> **Updated**: 2026-12-21 | **Version**: 0.1.0+1 | **Source files**: 76 Dart (excl. codegen) · 23 test files
 
 ---
 
@@ -24,7 +24,7 @@ lingodoc/
 │   │   │   ├── models/
 │   │   │   │   ├── editor_tab.dart        # Tab state: filePath, content, isDirty, scrollOffset
 │   │   │   │   ├── suggestion.dart        # Autocomplete suggestion model
-│   │   │   │   └── typst_language_mode.dart # CodeEditor language mode definition
+│   │   │   │   └── typst_language_mode.dart # Typst highlight mode: code (#...) and body markup (headings, emphasis, lists, math, raw)
 │   │   │   ├── services/
 │   │   │   │   ├── autocomplete_service.dart  # Typst function + project terms autocomplete
 │   │   │   │   ├── chapter_split_service.dart # Plans splitting a chapter at heading boundaries
@@ -119,16 +119,22 @@ lingodoc/
 │   └── shared/
 │       ├── providers/
 │       │   ├── app_commands.dart           # appCommandProvider: menu → editor/preview commands (undo, redo, compile)
-│       │   └── app_providers.dart          # Barrel export: all Riverpod providers
+│       │   ├── app_providers.dart          # Barrel export: all Riverpod providers
+│       │   └── status_providers.dart       # editorCursorProvider, compileStatusProvider (feed the status bar)
+│       ├── services/
+│       │   └── legacy_app_data.dart        # One-time copy of settings from the old app ID's data folder (Linux/Windows)
 │       ├── utils/
 │       │   └── platform_shortcuts.dart     # Ctrl vs Cmd: primary modifier, shortcut activators and menu labels per platform
 │       └── widgets/
 │           ├── app_startup.dart            # Kicks off the Typst check, then shows MainLayout (app works without Typst)
+│           ├── app_status_bar.dart         # Bottom bar: cursor position, compile status, Typst version
 │           └── main_layout.dart            # 3-panel split: ProjectTree | Editor | Preview
 ├── test/                                   # Unit and widget tests (mirrors lib/)
 ├── integration_test/
 │   └── preview_update_test.dart            # Preview refresh end-to-end test
 ├── .github/workflows/ci.yml                # CI: analyze, test, Linux build (Flutter 3.41.9)
+├── .github/workflows/release.yml           # On v* tags: Linux/Windows/macOS packages + draft release
+├── linux/packaging/                        # .desktop entry, icon and install.sh for the Linux tarball
 ├── docs/
 │   ├── known-issues.md
 │   └── archive/                            # Old plans, kept for history only (not current)
@@ -259,16 +265,19 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | TODO markers + Tasks panel | done | `todo/` feature |
 | Find and replace, New Chapter, wired menus/shortcuts | done | `highlighted_code_editor.dart`, `search_bar_widget.dart`, `chapter_creation_service.dart`, `main_layout.dart` |
 | Continuous integration | done | `.github/workflows/ci.yml` |
+| Release packaging | done (macOS build not yet verified) | `.github/workflows/release.yml`, `linux/packaging/` |
+| Status bar, body-text highlighting, works without Typst | done | `app_status_bar.dart`, `typst_language_mode.dart`, `preview_panel.dart` |
 | Large-file handling | done | editor open/save path |
 
 ---
 
-## 🧪 Test Coverage (20 files)
+## 🧪 Test Coverage (23 files)
 
 | Test file | Covers |
 |-----------|--------|
 | `test/core/utils/path_validator_test.dart` | Path traversal + language code validation |
 | `test/core/services/timer_service_test.dart` | Timer registry conflict prevention |
+| `test/features/editor/models/typst_language_mode_test.dart` | Highlight classes for code and body markup |
 | `test/features/editor/services/editor_notifier_test.dart` | Tab CRUD / dirty state |
 | `test/features/editor/services/chapter_split_service_test.dart` | Split-plan generation |
 | `test/features/editor/widgets/highlighted_code_editor_test.dart` | Opening a file does not mark it modified |
@@ -281,6 +290,8 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | `test/features/translation/services/*_test.dart` (4) | Block extraction, staleness, sidecar file, notifier |
 | `test/features/typst/services/typst_installer_checksum_test.dart` | SHA-256 table, verification, platform detection |
 | `test/features/typst/services/typst_path_resolver_test.dart` | Executable lookup |
+| `test/shared/services/legacy_app_data_test.dart` | Old-data-folder migration, never overwrites |
+| `test/shared/status_providers_test.dart` | Cursor line/column and compile-status state |
 | `test/shared/utils/platform_shortcuts_test.dart` | Per-platform modifiers and shortcut labels |
 
 `integration_test/preview_update_test.dart` needs a desktop device and is not run in CI.
