@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart';
 import '../providers/app_commands.dart';
 import '../../features/project/services/chapter_creation_service.dart';
+import '../../features/project/services/typst_migration_service.dart';
+import '../../features/project/widgets/typst_migration_dialog.dart';
 import '../../features/project/widgets/project_tree.dart';
 import '../../features/project/widgets/new_project_wizard.dart';
 import '../../features/project/services/project_state.dart';
@@ -173,8 +175,71 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     }
   }
 
+  /// Offers to update outdated Typst syntax in the project that was just
+  /// opened, so projects from older LingoDoc versions keep compiling.
+  Future<void> _checkTypstMigration(String projectPath) async {
+    final service = TypstMigrationService();
+    final issues = await service.scanProject(projectPath);
+    if (issues.isEmpty || !mounted) return;
+    if (ref.read(projectTreeProvider).projectPath != projectPath) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) =>
+          TypstMigrationDialog(projectPath: projectPath, issues: issues),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      // Open tabs hold their own copy of the text: save pending edits first
+      // and reopen the tabs afterwards so they show the updated files.
+      final editor = ref.read(editorProvider.notifier);
+      final affected = issues.map((i) => i.filePath).toSet();
+      final reopen = <String>[];
+      String? activePath;
+      final tabs = ref.read(editorProvider).tabs;
+      for (var i = tabs.length - 1; i >= 0; i--) {
+        if (!affected.contains(tabs[i].filePath)) continue;
+        if (tabs[i].isDirty) await editor.saveTab(i);
+        if (tabs[i].isActive) activePath = tabs[i].filePath;
+        reopen.insert(0, tabs[i].filePath);
+        editor.closeTab(i);
+      }
+
+      final changed = await service.apply(issues);
+
+      for (final filePath in reopen) {
+        await editor.openFile(filePath);
+      }
+      if (activePath != null) await editor.openFile(activePath);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Updated ${changed.length} '
+            '${changed.length == 1 ? 'file' : 'files'} for current Typst',
+          ),
+        ),
+      );
+      ref.read(appCommandProvider.notifier).send(AppCommand.compile);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update project files: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(projectTreeProvider.select((state) => state.projectPath), (
+      previous,
+      next,
+    ) {
+      if (next != null && next != previous) _checkTypstMigration(next);
+    });
+
     // Hide the preview panel when it is detached to its own window or the user
     // has switched it off manually.
     final isPreviewDetached = ref.watch(
