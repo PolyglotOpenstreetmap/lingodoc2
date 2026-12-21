@@ -24,12 +24,13 @@ LingoDoc is a desktop application for authoring multilingual technical documenta
 ## Architecture
 
 ### Technology Stack
-- **Frontend**: Flutter 3.10+ (Material 3 UI)
-- **State Management**: Riverpod 2.5+
+- **Frontend**: Flutter 3.41.9 (Material 3 UI) — the version `pubspec.lock` resolves on and CI uses
+- **State Management**: Riverpod 3
 - **Models**: Freezed for immutable data classes
 - **Configuration**: TOML parsing for `config.toml`
 - **Typst Integration**: CLI wrapper for document compilation
-- **PDF Rendering**: Native PDF viewer widgets
+- **PDF Rendering**: `pdfrx`
+- **Editor**: `flutter_code_editor` with a custom Typst highlight mode
 
 ### Key Design Patterns
 1. **Feature-based architecture**: Code organized by feature, not layer
@@ -152,30 +153,32 @@ See \`lib/\` directory - feature-based organization with models, services, widge
 6. ✅ **Basic editor** - Plain text editing, file tabs
 7. ✅ **Typst installer** - Download typst on first run
 8. ✅ **Compilation** - Invoke typst CLI, generate PDFs
-9. ✅ **PDF preview** - Single PDF display with pdfx package
-10. **Multi-language preview** - Grid with column selector
+9. ✅ **PDF preview** - Single PDF display with pdfrx package
+10. ✅ **Multi-language preview** - Grid with column selector
 11. ✅ **Syntax highlighting** - Typst syntax mode
-12. **Code suggestions** - Autocomplete for terms/typst
+12. ✅ **Code suggestions** - Autocomplete for terms/typst
 13. ✅ **Auto-refresh** - Timer-based preview updates
-14. **Detachable window** - Multi-window for preview
-15. **Settings dialog** - User preferences
+14. ✅ **Detachable window** - Multi-window for preview
+15. ✅ **Settings dialog** - User preferences
 16. **Polish** - Error handling, loading states, keyboard shortcuts
 
-## Reference Files (Sample Project)
+## Reference Project
 
-Located in \`sample-project/\`:
-- \`config.toml\` - Configuration schema reference
-- \`chapters/01-introduction.typ\` - Multilingual pattern example
-- \`terms.typ\` - Project-specific terminology dictionary
-- \`lang.typ\` - Language injection file (auto-modified)
+There is no sample project in the repository. Create one with
+**File → New Project** in the app; the wizard
+(`lib/features/project/services/project_scaffolding_service.dart`) generates:
+- \`config.toml\` - Configuration (schema above)
 - \`main.typ\` - Document entry point
+- \`lang.typ\` - Language injection file (auto-modified)
+- \`terms.typ\` and \`terms.typ.example\` - Project terminology and its template
+- \`chapters/01-introduction.typ\` - Multilingual pattern example (optional)
 
 ## Contributing
 
 ### Code Style
 - Follow [Effective Dart](https://dart.dev/guides/language/effective-dart)
 - Use \`flutter_lints\` (already configured)
-- Run \`flutter analyze\` before committing
+- Run \`flutter analyze\` before committing (CI fails on any finding)
 
 ### Testing
 \`\`\`bash
@@ -187,9 +190,9 @@ flutter test --coverage
 \`\`\`
 
 ### Git Workflow
-- Feature branches: \`feature/step-N-description\`
-- Commit format: \`Step N: Description of changes\`
-- PR titles: \`[Step N] Feature name\`
+- Work on a branch and open a pull request; CI (\`.github/workflows/ci.yml\`) runs analyze, tests and a Linux build
+- Commit and PR titles: a short description of the change
+- The \`Step N\` prefixes in older history refer to the roadmap above, which is essentially complete
 
 ## Windows-Specific Notes
 
@@ -271,7 +274,7 @@ flutter analyze
 3. **Reference**: This file for setup, architecture decisions, platform notes
 
 ### What's in PROJECT_INDEX.md
-- Complete project structure with 50+ files mapped
+- Complete project structure with 73 source files mapped
 - All Freezed models with field documentation
 - All Riverpod providers with types and purposes
 - Implementation status (16-step roadmap)
@@ -286,7 +289,8 @@ flutter analyze
 | PDF compilation | `lib/features/typst/services/typst_compiler.dart` |
 | UI layout | `lib/shared/widgets/main_layout.dart` |
 | State providers | `lib/shared/providers/app_providers.dart` |
-| Syntax highlighting | `lib/features/editor/services/typst_syntax_highlighter.dart` |
+| Syntax highlighting | `lib/features/editor/models/typst_language_mode.dart` |
+| Editor widget | `lib/features/editor/widgets/highlighted_code_editor.dart` |
 | Search/replace | `lib/features/editor/services/search_provider.dart` |
 | PDF viewer | `lib/features/preview/widgets/pdf_viewer.dart` |
 | Project scaffolding | `lib/features/project/services/project_scaffolding_service.dart` |

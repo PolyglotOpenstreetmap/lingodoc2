@@ -40,12 +40,10 @@ dependencies:
   crypto: ^3.0.3
 
   # UI Components
-  flutter_treeview: ^1.0.7+1
   split_view: ^3.2.1
 
   # Desktop Integration
   window_manager: ^0.5.1
-  desktop_drop: ^0.7.0
   desktop_multi_window: ^0.2.0
 
   # Icons

@@ -1,21 +1,18 @@
 # PROJECT_INDEX.md — LingoDoc Flutter
 
 > **Token Savings**: ~94% reduction — read this (~3K tokens) instead of scanning all source files (~58K tokens).
-> **Generated**: 2026-06-18 | **Version**: 0.1.0+1 | **Source files**: 63 Dart (excl. codegen) · 9 test files
+> **Updated**: 2026-12-14 | **Version**: 0.1.0+1 | **Source files**: 73 Dart (excl. codegen) · 20 test files
 
 ---
 
 ## 📁 Project Structure
 
 ```
-lingodoc-flutter/
+lingodoc/
 ├── lib/
 │   ├── main.dart                          # App entry point
 │   ├── app.dart                           # Root MaterialApp widget
 │   ├── core/
-│   │   ├── constants/
-│   │   │   ├── app_constants.dart         # App-wide constants
-│   │   │   └── file_extensions.dart       # Supported file extensions
 │   │   ├── services/
 │   │   │   └── timer_service.dart         # Singleton timer coordinator (prevents conflicts)
 │   │   ├── theme/
@@ -32,11 +29,10 @@ lingodoc-flutter/
 │   │   │   │   ├── autocomplete_service.dart  # Typst function + project terms autocomplete
 │   │   │   │   ├── chapter_split_service.dart # Plans splitting a chapter at heading boundaries
 │   │   │   │   ├── editor_service.dart        # EditorNotifier (Riverpod), tab CRUD, file I/O
-│   │   │   │   └── search_provider.dart       # SearchNotifier + SearchState (Freezed)
+│   │   │   │   └── search_provider.dart       # SearchNotifier + SearchState (Freezed), replaceVisibleProvider
 │   │   │   └── widgets/
-│   │   │       ├── code_editor.dart           # Main editor widget (flutter_code_editor)
 │   │   │       ├── editor_tabs.dart           # Tab bar widget
-│   │   │       ├── highlighted_code_editor.dart # Syntax-highlighted editor wrapper
+│   │   │       ├── highlighted_code_editor.dart # The editor: flutter_code_editor + gutter, find/replace, autocomplete, PDF sync
 │   │   │       └── search_bar_widget.dart     # Find/replace bar widget
 │   │   ├── preview/
 │   │   │   ├── models/
@@ -74,7 +70,8 @@ lingodoc-flutter/
 │   │   │   └── widgets/
 │   │   │       ├── chapter_split_dialog.dart # Pick sections to split into separate files
 │   │   │       ├── new_project_wizard.dart # Multi-step new project creation dialog
-│   │   │       └── project_tree.dart       # File tree panel widget (flutter_treeview)
+│   │   │       ├── project_tree.dart       # File tree panel widget
+│   │   │       └── typst_migration_dialog.dart # Lists outdated syntax found on open, offers to update the files
 │   │   ├── screens/                        # Apollo III HTML screen library
 │   │   │   ├── models/
 │   │   │   │   └── screen_entry.dart       # ScreenEntry: number, title, availableLanguages
@@ -91,6 +88,23 @@ lingodoc-flutter/
 │   │   │   │   └── settings_service.dart   # SharedPreferences persistence for UserPreferences
 │   │   │   └── widgets/
 │   │   │       └── settings_dialog.dart    # Settings UI dialog
+│   │   ├── todo/                           # `// todo(user): …` markers + Tasks panel
+│   │   │   ├── models/
+│   │   │   │   └── todo_item.dart          # One TODO marker: file, line, assignee, message, block/language
+│   │   │   ├── services/
+│   │   │   │   ├── todo_scanner.dart       # Pure scanner for TODO comment markers in .typ source
+│   │   │   │   ├── todo_provider.dart      # todoProvider: project-wide scan results
+│   │   │   │   └── task_rows.dart          # Merges TODOs + stale translations into filtered rows
+│   │   │   └── widgets/
+│   │   │       └── tasks_panel.dart        # Unified work panel (filter by user, language, type)
+│   │   ├── translation/                    # Translation-staleness tracking
+│   │   │   ├── models/
+│   │   │   │   └── translation_state.dart  # Freezed: per-file, per-block, per-language hashes + stale flags
+│   │   │   └── services/
+│   │   │       ├── translation_block_extractor.dart # Extracts `#let id = (en: [...], …)` blocks
+│   │   │       ├── translation_staleness.dart       # Reconciles blocks against prior state (pure)
+│   │   │       ├── translation_sidecar_service.dart # Reads/writes .lingodoc/translation-state.json
+│   │   │       └── translation_state_provider.dart  # translationStateProvider
 │   │   └── typst/
 │   │       ├── models/
 │   │       │   ├── compilation_result.dart # Freezed: success, pdfPath, errorMessage, languageCode
@@ -99,28 +113,25 @@ lingodoc-flutter/
 │   │       │   ├── typst_compiler.dart     # Runs `typst compile`, injects lang.typ, returns PDF path
 │   │       │   ├── typst_installer.dart    # Downloads & installs Typst binary (with SHA256 verify)
 │   │       │   ├── typst_path_resolver.dart # Finds typst executable (PATH -> app support dir)
-│   │       │   └── typst_startup_check.dart # Checks Typst installation at startup
+│   │       │   └── typst_startup_check.dart # typstStatusProvider: is Typst installed, which version
 │   │       └── widgets/
 │   │           └── typst_install_dialog.dart # Install-prompt dialog
 │   └── shared/
 │       ├── providers/
+│       │   ├── app_commands.dart           # appCommandProvider: menu → editor/preview commands (undo, redo, compile)
 │       │   └── app_providers.dart          # Barrel export: all Riverpod providers
+│       ├── utils/
+│       │   └── platform_shortcuts.dart     # Ctrl vs Cmd: primary modifier, shortcut activators and menu labels per platform
 │       └── widgets/
-│           ├── app_startup.dart            # Initialization wrapper (Typst check, prefs load)
-│           ├── error_message.dart          # Shared error display widget
-│           ├── loading_indicator.dart      # Shared loading spinner widget
+│           ├── app_startup.dart            # Kicks off the Typst check, then shows MainLayout (app works without Typst)
 │           └── main_layout.dart            # 3-panel split: ProjectTree | Editor | Preview
-├── sample-project/                         # Reference project for testing
-│   ├── config.toml                         # Config schema reference
-│   ├── chapters/01-introduction.typ        # Multilingual chapter example
-│   ├── lang.typ                            # Language injection file (auto-modified at runtime)
-│   ├── main.typ                            # Document entry point
-│   └── terms.typ                           # Terminology dictionary
+├── test/                                   # Unit and widget tests (mirrors lib/)
+├── integration_test/
+│   └── preview_update_test.dart            # Preview refresh end-to-end test
+├── .github/workflows/ci.yml                # CI: analyze, test, Linux build (Flutter 3.41.9)
 ├── docs/
-│   ├── STEP_13_AUTO_REFRESH.md
-│   ├── FIX_PLAN_AUTO_REFRESH_AND_PAGE_RETENTION.md
-│   ├── TECHNICAL_DEBT_PLAN.md
-│   └── known-issues.md
+│   ├── known-issues.md
+│   └── archive/                            # Old plans, kept for history only (not current)
 ├── CLAUDE.md                               # AI agent guidance (read first)
 ├── PROJECT_INDEX.md                        # This file
 ├── pubspec.yaml                            # Flutter dependencies
@@ -135,7 +146,7 @@ lingodoc-flutter/
 |------|---------|
 | `lib/main.dart` | App entry: initialises window_manager, runs `App` widget |
 | `lib/app.dart` | `MaterialApp` with Riverpod, theme, routing |
-| `lib/shared/widgets/app_startup.dart` | Startup check (Typst binary, preferences) |
+| `lib/shared/widgets/app_startup.dart` | Starts the Typst check and shows the main layout |
 | `lib/features/preview/widgets/detached_window_entry.dart` | Entry for detached PDF window process |
 
 ---
@@ -150,14 +161,20 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | `searchProvider` | `NotifierProvider<SearchNotifier, SearchState>` | `search_provider.dart` | Find/replace UI state |
 | `autoRefreshServiceProvider` | `Provider<AutoRefreshService>` | `auto_refresh_service.dart` | Debounce + periodic compile triggers |
 | `detachableWindowProvider` | `NotifierProvider<DetachableWindowNotifier, DetachableWindowState>` | `detachable_window_service.dart` | Multi-window preview state |
-| `pdfPreviewProvider` | `NotifierProvider<PdfPreviewNotifier, PdfPreviewState>` | `preview_provider.dart` | PDF path + compile state |
+| `pdfPreviewControllerProvider` | family, keyed by language code | `preview_provider.dart` | Compiles one language and tracks its PDF |
 | `typstCompilerProvider` | `Provider<TypstCompiler>` | `preview_provider.dart` | TypstCompiler singleton |
 | `projectConfigProvider` | `FutureProvider<ProjectConfig?>` | `config_provider.dart` | Reads & parses config.toml |
 | `projectTreeProvider` | `NotifierProvider<ProjectTreeNotifier, ProjectTreeState>` | `project_state.dart` | File tree load/select/refresh |
 | `settingsServiceProvider` | `Provider<SettingsService>` | `settings_service.dart` | SharedPreferences adapter |
 | `userPreferencesProvider` | `NotifierProvider<…, UserPreferences>` | `settings_service.dart` | Live user preferences state |
 | `typstPathResolverProvider` | `Provider<TypstPathResolver>` | `typst_path_resolver.dart` | Executable lookup |
-| `typstStartupCheckProvider` | `FutureProvider<bool>` | `typst_startup_check.dart` | Is Typst installed? |
+| `typstStatusProvider` | `NotifierProvider<TypstStatusNotifier, TypstStatus>` | `typst_startup_check.dart` | Is Typst installed, version, re-check after install |
+| `typstInstallerProvider` | `Provider<TypstInstaller>` | `typst_startup_check.dart` | Checksum-verified Typst download |
+| `appCommandProvider` | `NotifierProvider<AppCommandNotifier, AppCommandRequest?>` | `app_commands.dart` | Menu/shortcut commands for the editor and preview |
+| `replaceVisibleProvider` | `NotifierProvider<ReplaceVisibleNotifier, bool>` | `search_provider.dart` | Whether the replace row is shown |
+| `previewEnabledProvider` | `NotifierProvider<PreviewEnabledNotifier, bool>` | `shared/widgets/main_layout.dart` | Preview panel shown/hidden |
+| `translationStateProvider` | `NotifierProvider` | `translation_state_provider.dart` | Translation staleness per file/block/language |
+| `todoProvider` | `NotifierProvider` | `todo_provider.dart` | TODO markers found in the project |
 | `syncControllerProvider` | `Provider<SyncController>` | `sync_controller.dart` | Editor↔PDF scroll/caret bridge (streams, not state) |
 | `screenLibraryPathProvider` | `Provider<String?>` | `screen_library_service.dart` | Screen library dir from prefs |
 | `screenLibraryProvider` | `FutureProvider<List<ScreenEntry>>` | `screen_library_service.dart` | Loads Apollo III screens from library |
@@ -188,8 +205,8 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 |---------|-----------|---------|
 | `TimerService` | Yes (Dart singleton) | Central timer registry — prevents conflicts between debounce/periodic timers |
 | `TypstCompiler` | Via provider | `typst compile` subprocess; injects `lang.typ`; SHA256-verified install |
-| `TypstInstaller` | Stateless | Downloads platform-specific Typst release, SHA256 verify, installs to app support dir |
-| `TypstPathResolver` | Via provider | PATH -> app support dir lookup for typst executable |
+| `TypstInstaller` | Via provider | Downloads the pinned Typst release (`typstVersion`) for the detected OS/architecture, verifies its SHA-256, installs to `~/.local/bin` (Linux/macOS) or the app support dir (Windows) |
+| `TypstPathResolver` | Via provider | Finds typst: PATH → `~/.local/bin` → app support dir |
 | `AutoRefreshService` | Via provider | Debounce (file change) + 10s periodic timer -> triggers compile |
 | `ConfigService` | Stateless | TOML parsing -> `ProjectConfig` |
 | `FileSystemService` | Via provider | Directory traversal -> `FileTreeNode` list; file CRUD |
@@ -202,6 +219,10 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | `SyncMappingService` | Stateless | Builds `SyncMap` from compiled PDF metadata query (line ↔ page+y) |
 | `ChapterSplitService` | Stateless | Plans a `SplitPlan` from caret position; splits at heading (level ≤ 3) boundaries |
 | `ScreenLibraryService` | Via provider | Loads `ScreenEntry` list from configured Apollo III HTML screen library |
+| `ChapterCreationService` | Stateless | Creates the next numbered chapter file and adds its `#include` to `main.typ` |
+| `TodoScanner` | Stateless | Finds `// todo`, `// todo(user): …` markers and their block/language |
+| `TranslationBlockExtractor` / `reconcile…` | Stateless | Hashes each language of each multilingual block; flags siblings as stale when one changes |
+| `TranslationSidecarService` | Via provider | Persists staleness in `<project>/.lingodoc/translation-state.json` (meant to be committed) |
 
 ---
 
@@ -218,13 +239,13 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | 7 | done | Typst binary installer (download + SHA256 verify) |
 | 8 | done | Typst compilation -> PDF |
 | 9 | done | PDF preview (pdfrx) |
-| 10 | partial | Multi-language preview grid (language_grid.dart exists, integration pending) |
+| 10 | done | Multi-language preview grid (grid toggle in the preview toolbar) |
 | 11 | done | Syntax highlighting (custom regex Typst mode via flutter_code_editor) |
-| 12 | partial | Autocomplete (service implemented, UI integration in progress) |
+| 12 | done | Autocomplete for Typst functions and project terms |
 | 13 | done | Auto-refresh: debounce + 10s periodic timer; page retention on language change |
 | 14 | done | Detachable preview window (desktop_multi_window) |
 | 15 | done | Settings dialog (UserPreferences + SharedPreferences) |
-| 16 | partial | Polish: error handling, loading states, keyboard shortcuts |
+| 16 | partial | Polish: menus and keyboard shortcuts are wired; visual polish ongoing |
 
 ### Beyond the roadmap (recent)
 
@@ -233,12 +254,16 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | Editor↔PDF bidirectional sync | done | `preview/services/sync_controller.dart`, `sync_anchor_injector.dart`, `sync_mapping_service.dart`, `typst/models/sync_anchor.dart` |
 | Chapter splitting at headings | done | `editor/services/chapter_split_service.dart`, `project/widgets/chapter_split_dialog.dart` |
 | Apollo III screen library (`#screen(N)`) | done | `screens/` feature (model, service, picker dialog) |
-| Reopen last project on startup | done | `lastProjectPath` pref + `app_startup.dart` |
+| Reopen last project on startup | done | `lastProjectPath` pref + `main_layout.dart` |
+| Translation staleness tracking | done | `translation/` feature; state in `.lingodoc/translation-state.json` |
+| TODO markers + Tasks panel | done | `todo/` feature |
+| Find and replace, New Chapter, wired menus/shortcuts | done | `highlighted_code_editor.dart`, `search_bar_widget.dart`, `chapter_creation_service.dart`, `main_layout.dart` |
+| Continuous integration | done | `.github/workflows/ci.yml` |
 | Large-file handling | done | editor open/save path |
 
 ---
 
-## 🧪 Test Coverage (9 files)
+## 🧪 Test Coverage (20 files)
 
 | Test file | Covers |
 |-----------|--------|
@@ -246,11 +271,19 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | `test/core/services/timer_service_test.dart` | Timer registry conflict prevention |
 | `test/features/editor/services/editor_notifier_test.dart` | Tab CRUD / dirty state |
 | `test/features/editor/services/chapter_split_service_test.dart` | Split-plan generation |
+| `test/features/editor/widgets/highlighted_code_editor_test.dart` | Opening a file does not mark it modified |
 | `test/features/preview/services/sync_anchor_injector_test.dart` | Metadata marker injection |
 | `test/features/preview/services/sync_mapping_service_test.dart` | Source↔PDF mapping |
+| `test/features/project/services/chapter_creation_service_test.dart` | Chapter naming, template, `#include` insertion |
 | `test/features/project/services/config_service_test.dart` | TOML → ProjectConfig parsing |
-| `test/features/typst/services/typst_installer_checksum_test.dart` | SHA256 verification |
+| `test/features/project/services/typst_migration_service_test.dart` | Outdated-syntax detection and rewriting |
+| `test/features/todo/services/*_test.dart` (3) | TODO scanning, provider, task-row filtering |
+| `test/features/translation/services/*_test.dart` (4) | Block extraction, staleness, sidecar file, notifier |
+| `test/features/typst/services/typst_installer_checksum_test.dart` | SHA-256 table, verification, platform detection |
 | `test/features/typst/services/typst_path_resolver_test.dart` | Executable lookup |
+| `test/shared/utils/platform_shortcuts_test.dart` | Per-platform modifiers and shortcut labels |
+
+`integration_test/preview_update_test.dart` needs a desktop device and is not run in CI.
 
 ---
 
@@ -314,18 +347,21 @@ compile_debounce_ms = 500
 
 | Issue | Location |
 |-------|---------|
-| Multi-language grid not fully wired to preview panel | `preview/widgets/language_grid.dart`, `preview/widgets/preview_panel.dart` |
-| Autocomplete UI not integrated into code_editor | `editor/widgets/code_editor.dart`, `editor/services/autocomplete_service.dart` |
-| Page retention PDF scroll restore is partial | `preview/widgets/pdf_viewer.dart`, `settings/models/user_preferences.dart` |
+| Page retention after recompiling is unreliable (see `docs/known-issues.md`) | `preview/widgets/pdf_viewer.dart` |
 | Detached window state sync can desync on rapid attach/detach | `preview/services/detachable_window_service.dart` |
+| Startup falls back to a `sample-project/` folder that is not in the repository | `shared/widgets/main_layout.dart` (`_autoRestoreProject`) |
+| `integration_test/` is not run in CI | `.github/workflows/ci.yml` |
 
-See also: `docs/known-issues.md`, `docs/TECHNICAL_DEBT_PLAN.md`
+See also: `docs/known-issues.md`. Documents under `docs/archive/` are historical.
 
 ---
 
 ## 🛠️ Common Operations
 
 ```bash
+# Get dependencies exactly as locked (Flutter 3.41.9; other versions rewrite pubspec.lock)
+flutter pub get --enforce-lockfile
+
 # Run on Linux
 flutter run -d linux
 
@@ -348,7 +384,7 @@ flutter test
 | Add new setting | `settings/models/user_preferences.dart` -> `settings/services/settings_service.dart` -> `settings/widgets/settings_dialog.dart` |
 | Modify compilation | `typst/services/typst_compiler.dart` |
 | Change auto-refresh behavior | `preview/services/auto_refresh_service.dart`, `core/services/timer_service.dart` |
-| Add editor feature | `editor/services/editor_service.dart`, `editor/widgets/code_editor.dart` |
+| Add editor feature | `editor/services/editor_service.dart`, `editor/widgets/highlighted_code_editor.dart` |
 | Add Typst autocomplete snippets | `editor/services/autocomplete_service.dart` |
 | Modify project tree | `project/services/project_state.dart`, `project/widgets/project_tree.dart` |
 | Change layout | `shared/widgets/main_layout.dart` |
@@ -359,3 +395,8 @@ flutter test
 | Editor↔PDF sync | `preview/services/sync_controller.dart` → `sync_anchor_injector.dart` / `sync_mapping_service.dart` |
 | Chapter splitting | `editor/services/chapter_split_service.dart`, `project/widgets/chapter_split_dialog.dart` |
 | Screen library (`#screen(N)`) | `screens/services/screen_library_service.dart`, `screens/widgets/screen_picker_dialog.dart` |
+| Syntax highlighting rules | `editor/models/typst_language_mode.dart` |
+| Menus and global shortcuts | `shared/widgets/main_layout.dart`, `shared/providers/app_commands.dart` |
+| Typst version / checksums | `typst/services/typst_installer.dart` (`typstVersion`, `checksums`) |
+| Translation staleness | `translation/services/translation_staleness.dart`, `translation_state_provider.dart` |
+| TODO markers / Tasks panel | `todo/services/todo_scanner.dart`, `todo/widgets/tasks_panel.dart` |

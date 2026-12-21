@@ -1,40 +1,68 @@
-# LingoDoc Flutter
+# LingoDoc
 
-A cross-platform desktop application for authoring multilingual technical documentation using Typst.
+A cross-platform desktop application for authoring multilingual technical documentation using [Typst](https://typst.app).
+
+All language versions of a chapter live side by side in one `.typ` file. LingoDoc edits them, compiles the document per language, and shows the PDF next to the source.
 
 ## Features
 
-- 📝 **Typst Editor**: Syntax-highlighted editor with autocomplete
-- 🌍 **Multilingual Support**: Manage multiple language versions in one project
-- 📄 **Live Preview**: Real-time PDF generation and preview
-- 🎨 **Customizable**: Configurable editor themes, fonts, and layouts
-- 🪟 **Multi-Window**: Detachable preview windows for multi-monitor setups
-- ⚙️ **Project Configuration**: TOML-based configuration for languages and settings
+- **Typst editor**: syntax highlighting, autocomplete for Typst functions and project terms, find and replace
+- **Multilingual projects**: every language of a chapter in one file; switch the preview language or view several side by side
+- **Live preview**: the PDF recompiles as you save, with jump-to-source in both directions between editor and PDF
+- **Translation tracking**: flags translations that have fallen behind after a sibling language changed
+- **Tasks panel**: collects `// todo(user): …` markers and out-of-date translations across the project
+- **Chapter tools**: new numbered chapters, splitting a chapter at its headings
+- **Detachable preview**: move the PDF to its own window on a second monitor
+- **Project configuration**: languages and settings in a `config.toml`
+
+Typst itself is a separate program. If it is not installed, LingoDoc offers to download a pinned, checksum-verified release.
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+|--------|----------|
+| New project / Open project | Ctrl+Shift+N / Ctrl+O |
+| New chapter | Ctrl+N |
+| Save | Ctrl+S |
+| Undo / Redo | Ctrl+Z / Ctrl+Y |
+| Find / Replace | Ctrl+F / Ctrl+H |
+| Next / previous match | F3 / Shift+F3 |
+| Insert screen | Ctrl+Shift+S |
+| Compile and preview | F5 |
+| Detach preview | Ctrl+D |
+| Settings | Ctrl+, |
+| Exit | Ctrl+Q |
 
 ## Quick Start
 
 ### Prerequisites
-- Flutter SDK 3.10 or higher
+- Flutter SDK 3.41.9 (the version `pubspec.lock` resolves on; CI uses the same)
 - Desktop development enabled (Linux/macOS/Windows)
+- Linux: `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev`
 
 ### Installation
 
 ```bash
 # Clone repository
 git clone <repo-url>
-cd lingodoc_flutter
+cd lingodoc
 
 # Install dependencies
 flutter pub get
-
-# Generate models
-flutter pub run build_runner build --delete-conflicting-outputs
 
 # Run application
 flutter run -d linux  # or macos, windows
 ```
 
+The generated Freezed/JSON files are committed. Regenerate them only after changing a model:
+
+```bash
+flutter pub run build_runner build --delete-conflicting-outputs
+```
+
 ### Project Structure
+
+**File → New Project** creates a project like this:
 
 ```
 your-project/
@@ -46,7 +74,8 @@ your-project/
 │   ├── 01-introduction.typ
 │   └── ...
 ├── templates/               # Reusable templates
-└── output/                  # Generated PDFs
+├── output/                  # Generated PDFs
+└── .lingodoc/               # Translation state (commit this)
 ```
 
 ## Configuration
@@ -57,8 +86,15 @@ See [CLAUDE.md](CLAUDE.md) for detailed documentation.
 
 ## Development
 
-See [CLAUDE.md](CLAUDE.md) for development setup, architecture, and contribution guidelines.
+```bash
+flutter analyze
+flutter test
+```
+
+Both run in CI on every pull request, together with a Linux release build.
+
+See [CLAUDE.md](CLAUDE.md) for development setup and architecture, and [PROJECT_INDEX.md](PROJECT_INDEX.md) for a map of the code.
 
 ## License
 
-MIT License
+Apache License 2.0 — see [LICENSE](LICENSE).
