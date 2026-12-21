@@ -274,7 +274,7 @@ flutter analyze
 3. **Reference**: This file for setup, architecture decisions, platform notes
 
 ### What's in PROJECT_INDEX.md
-- Complete project structure with 70 source files mapped
+- Complete project structure with 73 source files mapped
 - All Freezed models with field documentation
 - All Riverpod providers with types and purposes
 - Implementation status (16-step roadmap)
