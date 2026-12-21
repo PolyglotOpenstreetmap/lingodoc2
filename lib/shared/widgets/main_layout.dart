@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart';
 import '../providers/app_commands.dart';
+import '../utils/platform_shortcuts.dart';
 import '../../features/project/services/chapter_creation_service.dart';
 import '../../features/project/services/typst_migration_service.dart';
 import '../../features/project/widgets/typst_migration_dialog.dart';
@@ -280,10 +281,12 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
 
     return Shortcuts(
       shortcuts: <LogicalKeySet, Intent>{
-        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyS):
-            const SaveIntent(),
         LogicalKeySet(
-          LogicalKeyboardKey.control,
+          PlatformShortcuts.primaryModifier,
+          LogicalKeyboardKey.keyS,
+        ): const SaveIntent(),
+        LogicalKeySet(
+          PlatformShortcuts.primaryModifier,
           LogicalKeyboardKey.shift,
           LogicalKeyboardKey.keyS,
         ): const InsertScreenIntent(),
@@ -350,25 +353,18 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   /// Undo/Redo are handled by the focused text field.)
   Map<ShortcutActivator, VoidCallback> _globalShortcuts(BuildContext context) {
     return {
-      const SingleActivator(
-        LogicalKeyboardKey.keyN,
-        control: true,
-        shift: true,
-      ): _handleNewProject,
-      const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-          _handleOpenProject,
-      const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-          _handleNewChapter,
-      const SingleActivator(LogicalKeyboardKey.keyQ, control: true):
-          _handleExit,
-      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyN, shift: true):
+          _handleNewProject,
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyO): _handleOpenProject,
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyN): _handleNewChapter,
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyQ): _handleExit,
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyF): () =>
           _showFind(replace: false),
-      const SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
-          _showFind(replace: true),
-      const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+      PlatformShortcuts.replace: () => _showFind(replace: true),
+      PlatformShortcuts.primary(LogicalKeyboardKey.comma): () =>
           _showSettingsDialog(context),
       const SingleActivator(LogicalKeyboardKey.f5): _handleCompile,
-      const SingleActivator(LogicalKeyboardKey.keyD, control: true): () =>
+      PlatformShortcuts.primary(LogicalKeyboardKey.keyD): () =>
           detachableWindowService.openDetachedWindow(
             context: context,
             ref: ref,
@@ -396,33 +392,33 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 _MenuItem(
                   label: 'New Project...',
                   icon: Icons.create_new_folder,
-                  shortcut: 'Ctrl+Shift+N',
+                  shortcut: PlatformShortcuts.label('Ctrl+Shift+N'),
                   onTap: () => _handleNewProject(),
                 ),
                 _MenuItem(
                   label: 'Open Project...',
                   icon: Icons.folder_open,
-                  shortcut: 'Ctrl+O',
+                  shortcut: PlatformShortcuts.label('Ctrl+O'),
                   onTap: () => _handleOpenProject(),
                 ),
                 const _MenuDivider(),
                 _MenuItem(
                   label: 'New Chapter...',
                   icon: Icons.note_add,
-                  shortcut: 'Ctrl+N',
+                  shortcut: PlatformShortcuts.label('Ctrl+N'),
                   onTap: _handleNewChapter,
                 ),
                 _MenuItem(
                   label: 'Save',
                   icon: Icons.save,
-                  shortcut: 'Ctrl+S',
+                  shortcut: PlatformShortcuts.label('Ctrl+S'),
                   onTap: _handleSave,
                 ),
                 const _MenuDivider(),
                 _MenuItem(
                   label: 'Exit',
                   icon: Icons.exit_to_app,
-                  shortcut: 'Ctrl+Q',
+                  shortcut: PlatformShortcuts.label('Ctrl+Q'),
                   onTap: () => _handleExit(),
                 ),
               ],
@@ -433,33 +429,33 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 _MenuItem(
                   label: 'Undo',
                   icon: Icons.undo,
-                  shortcut: 'Ctrl+Z',
+                  shortcut: PlatformShortcuts.label('Ctrl+Z'),
                   onTap: () => _sendEditorCommand(AppCommand.undo),
                 ),
                 _MenuItem(
                   label: 'Redo',
                   icon: Icons.redo,
-                  shortcut: 'Ctrl+Y',
+                  shortcut: PlatformShortcuts.redoLabel,
                   onTap: () => _sendEditorCommand(AppCommand.redo),
                 ),
                 const _MenuDivider(),
                 _MenuItem(
                   label: 'Find...',
                   icon: Icons.search,
-                  shortcut: 'Ctrl+F',
+                  shortcut: PlatformShortcuts.label('Ctrl+F'),
                   onTap: () => _showFind(replace: false),
                 ),
                 _MenuItem(
                   label: 'Replace...',
                   icon: Icons.find_replace,
-                  shortcut: 'Ctrl+H',
+                  shortcut: PlatformShortcuts.replaceLabel,
                   onTap: () => _showFind(replace: true),
                 ),
                 const _MenuDivider(),
                 _MenuItem(
                   label: 'Settings...',
                   icon: Icons.settings,
-                  shortcut: 'Ctrl+,',
+                  shortcut: PlatformShortcuts.label('Ctrl+,'),
                   onTap: () => _showSettingsDialog(context),
                 ),
               ],
@@ -470,7 +466,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 _MenuItem(
                   label: 'Screen…',
                   icon: Icons.screenshot_monitor,
-                  shortcut: 'Ctrl+Shift+S',
+                  shortcut: PlatformShortcuts.label('Ctrl+Shift+S'),
                   onTap: () => _showScreenPicker(context),
                 ),
               ],
@@ -488,7 +484,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 _MenuItem(
                   label: 'Detach Preview',
                   icon: Icons.open_in_new,
-                  shortcut: 'Ctrl+D',
+                  shortcut: PlatformShortcuts.label('Ctrl+D'),
                   onTap: () => detachableWindowService.openDetachedWindow(
                     context: context,
                     ref: ref,
