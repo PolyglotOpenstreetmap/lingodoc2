@@ -6,6 +6,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 
 import 'app.dart';
+import 'shared/services/legacy_app_data.dart';
 import 'features/preview/widgets/detached_window_entry.dart';
 import 'features/preview/services/detachable_window_service.dart';
 
@@ -23,6 +24,10 @@ void main(List<String> args) async {
 
   // Main window initialization
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Bring settings over from the pre-release application ID, before
+  // anything reads preferences.
+  await LegacyAppData.migrate();
 
   // Set up message handler for detached window communication
   DesktopMultiWindow.setMethodHandler(_handleMethodCall);

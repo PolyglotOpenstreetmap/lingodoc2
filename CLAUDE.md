@@ -128,7 +128,7 @@ flutter run -d windows
 # Or build release version
 flutter build windows --release
 
-# Executable will be at: build\windows\x64\runner\Release\lingodoc_flutter.exe
+# Executable will be at: build\windows\x64\runner\Release\lingodoc.exe
 \`\`\`
 
 ### Code Generation
@@ -208,7 +208,7 @@ LingoDoc uses the `path` package for all file system operations, ensuring proper
 
 ### Typst Installation on Windows
 - Typst binary is automatically downloaded as a `.zip` archive
-- Installed to `%APPDATA%\lingodoc_flutter\bin\typst.exe`
+- Installed to `%APPDATA%\LingoDoc\LingoDoc\bin\typst.exe`
 - No executable permissions required (unlike Linux/macOS)
 - Binary is found via:
   1. System PATH (if Typst installed separately)
@@ -233,10 +233,10 @@ flutter run -d windows
 flutter build windows --release
 
 # Output location
-# build\windows\x64\runner\Release\lingodoc_flutter.exe
+# build\windows\x64\runner\Release\lingodoc.exe
 
 # Distribution: Copy entire Release folder
-# Contains: lingodoc_flutter.exe, flutter_windows.dll, data/, and other dependencies
+# Contains: lingodoc.exe, flutter_windows.dll, data/, and other dependencies
 \`\`\`
 
 #### Common Issues
