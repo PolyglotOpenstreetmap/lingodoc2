@@ -1,7 +1,7 @@
 # PROJECT_INDEX.md — LingoDoc Flutter
 
 > **Token Savings**: ~94% reduction — read this (~3K tokens) instead of scanning all source files (~58K tokens).
-> **Updated**: 2026-12-14 | **Version**: 0.1.0+1 | **Source files**: 73 Dart (excl. codegen) · 20 test files
+> **Updated**: 2026-12-14 | **Version**: 0.1.0+1 | **Source files**: 75 Dart (excl. codegen) · 21 test files
 
 ---
 
@@ -119,11 +119,13 @@ lingodoc/
 │   └── shared/
 │       ├── providers/
 │       │   ├── app_commands.dart           # appCommandProvider: menu → editor/preview commands (undo, redo, compile)
-│       │   └── app_providers.dart          # Barrel export: all Riverpod providers
+│       │   ├── app_providers.dart          # Barrel export: all Riverpod providers
+│       │   └── status_providers.dart       # editorCursorProvider, compileStatusProvider (feed the status bar)
 │       ├── utils/
 │       │   └── platform_shortcuts.dart     # Ctrl vs Cmd: primary modifier, shortcut activators and menu labels per platform
 │       └── widgets/
 │           ├── app_startup.dart            # Kicks off the Typst check, then shows MainLayout (app works without Typst)
+│           ├── app_status_bar.dart         # Bottom bar: cursor position, compile status, Typst version
 │           └── main_layout.dart            # 3-panel split: ProjectTree | Editor | Preview
 ├── test/                                   # Unit and widget tests (mirrors lib/)
 ├── integration_test/
@@ -263,7 +265,7 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 
 ---
 
-## 🧪 Test Coverage (20 files)
+## 🧪 Test Coverage (21 files)
 
 | Test file | Covers |
 |-----------|--------|
@@ -281,6 +283,7 @@ All re-exported from `lib/shared/providers/app_providers.dart`.
 | `test/features/translation/services/*_test.dart` (4) | Block extraction, staleness, sidecar file, notifier |
 | `test/features/typst/services/typst_installer_checksum_test.dart` | SHA-256 table, verification, platform detection |
 | `test/features/typst/services/typst_path_resolver_test.dart` | Executable lookup |
+| `test/shared/status_providers_test.dart` | Cursor line/column and compile-status state |
 | `test/shared/utils/platform_shortcuts_test.dart` | Per-platform modifiers and shortcut labels |
 
 `integration_test/preview_update_test.dart` needs a desktop device and is not run in CI.
